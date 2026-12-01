@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="theme-color" content="#574144"/>
 <title>Vinyl — My Music Library</title>
 <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -147,6 +150,43 @@ h1,h2,h3{font-family:'Playfair Display',serif}
 .toggle-switch.on{background:${P.rose}}
 .toggle-knob{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:${P.white};transition:left .2s}
 .toggle-switch.on .toggle-knob{left:21px}
+.move-btns{display:none;flex-direction:column;gap:2px;flex-shrink:0}
+.move-btns button{background:${P.blush};border:1px solid ${P.muted}88;color:${P.rose};border-radius:6px;font-size:.7rem;line-height:1;padding:6px 8px;cursor:pointer}
+.nav-ico{display:none}
+@media (pointer:coarse){.drag-handle{display:none}.move-btns{display:flex}}
+@media (max-width:700px){
+.app{padding-bottom:84px}
+.header{padding:.8rem 1rem}
+.header h1{font-size:1.4rem}
+.header-tag{display:none}
+.nav{position:fixed;bottom:0;left:0;right:0;z-index:50;flex-wrap:nowrap;border-bottom:none;border-top:2px solid ${P.muted};padding-bottom:env(safe-area-inset-bottom)}
+.nav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:.5rem .1rem;font-size:.58rem;letter-spacing:.3px}
+.nav-ico{display:block;font-size:1.15rem;line-height:1}
+.main{padding:1rem}
+.stats-grid{grid-template-columns:repeat(3,1fr);gap:8px}
+.stat-card{padding:.7rem .3rem}
+.stat-card .num{font-size:1.5rem}
+.stat-card .lbl{font-size:.62rem}
+.charts-row{grid-template-columns:1fr;gap:1rem}
+.form-row{grid-template-columns:1fr}
+.controls-row .search-bar{flex:1 1 100%}
+.controls-row .select-bar{flex:1 1 45%;min-width:0}
+.album-grid,.artist-grid{grid-template-columns:repeat(2,1fr);gap:.75rem}
+.playlist-grid{grid-template-columns:1fr}
+.track-card{flex-wrap:wrap;padding:.85rem}
+.track-info{flex:1 1 0;min-width:0}
+.track-actions{flex-direction:row !important;width:100%;justify-content:flex-end !important;align-items:center !important}
+.modal-bg{align-items:flex-end;padding:0}
+.modal{max-width:100%;max-height:94vh;border-radius:18px 18px 0 0;padding:1.25rem}
+.modal-actions{position:sticky;bottom:0;background:${P.cream};padding:.75rem 0;margin-top:1rem}
+input,textarea,select{font-size:16px !important}
+.tag-inline-input{font-size:16px !important}
+.inner-tabs{overflow-x:auto;flex-wrap:nowrap}
+.inner-tab{white-space:nowrap;padding:.6rem .8rem}
+.save-badge{bottom:5.5rem}
+.section-head h2{font-size:1.15rem}
+.similar-grid{grid-template-columns:1fr 1fr}
+}
 `;
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -520,6 +560,45 @@ function PlaylistModal({initial, onSave, onClose, tracks}) {
   );
 }
 
+function RatingLine({title, points}) {
+  const W=640,H=230,padL=34,padR=18,padT=16,padB=62;
+  const n=points.length;
+  const rated=points.map((p,i)=>({...p,i})).filter(p=>p.value>0);
+  if(!n||rated.length===0) return null;
+  const x=i=> n===1 ? padL+(W-padL-padR)/2 : padL+i*((W-padL-padR)/(n-1));
+  const y=v=> padT+(1-v/5)*(H-padT-padB);
+  const path=rated.map((p,k)=>`${k?'L':'M'}${x(p.i)},${y(p.value)}`).join(' ');
+  const avg=rated.reduce((a,p)=>a+p.value,0)/rated.length;
+  return (
+    <div className="chart-card">
+      <h3>{title}</h3>
+      <div style={{overflowX:'auto'}}>
+        <svg viewBox={`0 0 ${W} ${H}`} style={{width:'100%',minWidth:Math.max(320,n*52),height:'auto',display:'block'}}>
+          {[0,1,2,3,4,5].map(v=>(
+            <g key={v}>
+              <line x1={padL} x2={W-padR} y1={y(v)} y2={y(v)} stroke={P.muted} strokeOpacity=".35" strokeWidth="1"/>
+              <text x={padL-8} y={y(v)+4} textAnchor="end" fontSize="10" fill={P.textLt}>{v}</text>
+            </g>
+          ))}
+          <line x1={padL} x2={W-padR} y1={y(avg)} y2={y(avg)} stroke={P.dark} strokeOpacity=".5" strokeWidth="1.5" strokeDasharray="5 4"/>
+          <text x={W-padR} y={y(avg)-5} textAnchor="end" fontSize="10" fill={P.dark}>avg ★{avg.toFixed(1)}</text>
+          <path d={path} fill="none" stroke={P.rose} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>
+          {rated.map(p=>(
+            <circle key={p.i} cx={x(p.i)} cy={y(p.value)} r="5" fill={P.rose} stroke={P.white} strokeWidth="2">
+              <title>{p.label}: ★{p.value}</title>
+            </circle>
+          ))}
+          {points.map((p,i)=>(
+            <text key={i} x={x(i)} y={H-padB+16} textAnchor="end" transform={`rotate(-35 ${x(i)} ${H-padB+16})`} fontSize="10" fill={P.textMid}>
+              {p.label.length>16?p.label.slice(0,15)+'…':p.label}
+            </text>
+          ))}
+        </svg>
+      </div>
+    </div>
+  );
+}
+
 function MiniStats({tracks, moods, moodColors}) {
   const avg=avgRating(tracks);
   const gc=useMemo(()=>{const m={};tracks.forEach(t=>(t.genres||[]).forEach(g=>{m[g]=(m[g]||0)+1;}));return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,5);},[tracks]);
@@ -579,7 +658,7 @@ function SuperlativePicker({track, onToggle}) {
   );
 }
 
-function TrackRow({t, ri, selected, onSelect, onEdit, onDel, onHeart, moodColors, albums, draggable, onDragStart, onDragOver, onDrop, isDragging, onToggleSuperlative, showSuperlativePicker}) {
+function TrackRow({t, ri, selected, onSelect, onEdit, onDel, onHeart, moodColors, albums, draggable, onDragStart, onDragOver, onDrop, isDragging, onToggleSuperlative, showSuperlativePicker, onMove}) {
   const albumObj=albums.find(a=>a.id===t.album);
   const cover=t.cover||albumObj?.cover||null;
   const sup = t.superlatives||{};
@@ -587,6 +666,7 @@ function TrackRow({t, ri, selected, onSelect, onEdit, onDel, onHeart, moodColors
     <div className={`track-card${selected?' selected':''}${isDragging?' dragging':''}`} onClick={()=>onSelect(ri)}
       draggable={draggable} onDragStart={draggable?(e=>onDragStart(e,t)):undefined} onDragOver={draggable?(e=>onDragOver(e,t)):undefined} onDrop={draggable?(e=>onDrop(e,t)):undefined}>
       {draggable&&<span className="drag-handle" onClick={e=>e.stopPropagation()}>⠿</span>}
+      {draggable&&onMove&&<span className="move-btns" onClick={e=>e.stopPropagation()}><button onClick={()=>onMove(t.id,-1)}>▲</button><button onClick={()=>onMove(t.id,1)}>▼</button></span>}
       {cover?<img src={cover} style={{width:56,height:56,borderRadius:8,objectFit:'cover',flexShrink:0}} alt="cover"/>:<div className="cover-ph">♪</div>}
       <div className="track-info">
         <div style={{display:'flex',alignItems:'center',gap:2,flexWrap:'wrap'}}>
@@ -611,7 +691,7 @@ function TrackRow({t, ri, selected, onSelect, onEdit, onDel, onHeart, moodColors
         {t.lyrics&&<div style={{fontSize:'.78rem',color:P.textMid,marginTop:4,fontStyle:'italic'}}>"{t.lyrics.slice(0,80)}{t.lyrics.length>80?'...':''}"</div>}
         {showSuperlativePicker&&<SuperlativePicker track={t} onToggle={key=>onToggleSuperlative(ri,key)}/>}
       </div>
-      <div style={{display:'flex',flexDirection:'column',gap:6,flexShrink:0,alignItems:'flex-end'}}>
+      <div className="track-actions" style={{display:'flex',flexDirection:'column',gap:6,flexShrink:0,alignItems:'flex-end'}}>
         <button className="heart-btn" style={{color:t.favorite?P.rose:P.muted+'66'}} onClick={e=>{e.stopPropagation();onHeart(ri);}}>{t.favorite?'♥':'♡'}</button>
         <button className="btn-sec btn-sm" onClick={e=>{e.stopPropagation();onEdit(ri);}}>Edit</button>
         <button style={{background:'none',border:`1px solid ${P.rose}`,borderRadius:8,padding:'.3rem .6rem',fontSize:'.72rem',color:P.rose,cursor:'pointer'}} onClick={e=>{e.stopPropagation();onDel(ri);}}>Del</button>
@@ -767,6 +847,19 @@ function App() {
     setDragTrack(null);flash();
   };
 
+  const moveTrack=(id,dir)=>{
+    setTracks(prev=>{
+      const t=prev.find(x=>x.id===id); if(!t)return prev;
+      const sibs=prev.filter(x=>x.album===t.album).sort((a,b)=>(a.order||0)-(b.order||0));
+      const i=sibs.findIndex(x=>x.id===id); const j=i+dir;
+      if(j<0||j>=sibs.length)return prev;
+      const arr=[...sibs]; [arr[i],arr[j]]=[arr[j],arr[i]];
+      const newOrder=Object.fromEntries(arr.map((x,k)=>[x.id,k]));
+      return prev.map(x=>x.id in newOrder?{...x,order:newOrder[x.id]}:x);
+    });
+    flash();
+  };
+
   const filteredTracks=useMemo(()=>{
     let arr=tracks.filter(t=>{
       const q=search.toLowerCase();
@@ -827,6 +920,7 @@ function App() {
   },[playlists,playlistSort]);
 
   const TABS=['dashboard','tracks','albums','artists','playlists','settings'];
+  const NAV_ICONS={dashboard:'📊',tracks:'🎵',albums:'💿',artists:'🎤',playlists:'🎧',settings:'⚙️'};
 
   const TrackSortSelect=({val,onChange,withManual})=>(
     <select className="select-bar" value={val} onChange={e=>onChange(e.target.value)}>
@@ -848,12 +942,12 @@ function App() {
         <div className="header">
           <div className="vinyl-icon"/>
           <h1>Vinyl</h1>
-          <span style={{color:P.muted,fontSize:'.8rem',letterSpacing:2,marginLeft:'auto'}}>YOUR MUSIC LIBRARY</span>
+          <span className="header-tag" style={{color:P.muted,fontSize:'.8rem',letterSpacing:2,marginLeft:'auto'}}>YOUR MUSIC LIBRARY</span>
         </div>
         <div className="nav">
           {TABS.map(t=>(
             <button key={t} className={tab===t?'active':''} onClick={()=>{setTab(t);setOpenPlaylist(null);setOpenAlbum(null);setOpenArtist(null);setArtistInnerTab('tracks');}}>
-              {t.charAt(0).toUpperCase()+t.slice(1)}
+              <span className="nav-ico">{NAV_ICONS[t]}</span><span>{t.charAt(0).toUpperCase()+t.slice(1)}</span>
             </button>
           ))}
         </div>
@@ -977,12 +1071,13 @@ function App() {
                   </div>
                 </div>
                 <MiniStats tracks={albTracks} moods={moods} moodColors={moodColors}/>
+                <RatingLine title="Song ratings across the album" points={[...albTracks].sort((a,b)=>(a.order||0)-(b.order||0)).map(t=>({label:t.title,value:t.rating||0}))}/>
                 <div style={{marginTop:'1.5rem'}}>
                   <div className="section-head">
                     <h2>Tracks</h2>
                     <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
                       <TrackSortSelect val={albumTrackSort} onChange={setAlbumTrackSort} withManual/>
-                      {albumTrackSort==='manual'&&<span style={{fontSize:'.72rem',color:P.textLt,fontStyle:'italic'}}>drag ⠿ to reorder</span>}
+                      {albumTrackSort==='manual'&&<span style={{fontSize:'.72rem',color:P.textLt,fontStyle:'italic'}}>drag ⠿ or use ▲▼ to reorder</span>}
                       <button className="btn-primary btn-sm" onClick={()=>{setEditTrack(null);setShowTrackForAlbum(alb);setShowTrack(true);}}>+ Add Track</button>
                     </div>
                   </div>
@@ -991,7 +1086,7 @@ function App() {
                     {albTracks.map(t=>{
                       const ri=tracks.indexOf(t);
                       return<TrackRow key={t.id} t={t} ri={ri} selected={selected===ri} onSelect={i=>setSelected(selected===i?null:i)} onEdit={i=>{setEditTrack(i);setShowTrack(true);}} onDel={delTrack} onHeart={toggleHeart} moodColors={moodColors} albums={albums}
-                        draggable={albumTrackSort==='manual'} onDragStart={handleDragStart} onDragOver={handleDragOver} onDrop={handleDrop} isDragging={dragTrack?.id===t.id}
+                        draggable={albumTrackSort==='manual'} onDragStart={handleDragStart} onDragOver={handleDragOver} onDrop={handleDrop} isDragging={dragTrack?.id===t.id} onMove={moveTrack}
                         onToggleSuperlative={toggleSuperlative} showSuperlativePicker/>;
                     })}
                   </div>
@@ -1094,6 +1189,7 @@ function App() {
                 </>}
 
                 {artistInnerTab==='albums'&&<>
+                  {artistInnerTab==='albums'&&<RatingLine title="Album ratings (by release year)" points={[...artAlbums].sort((a,b)=>(parseInt(a.year)||9999)-(parseInt(b.year)||9999)).map(alb=>({label:alb.title,value:parseFloat(avgRating(tracks.filter(t=>t.album===alb.id)))||0}))}/>}
                   {artAlbums.length===0?<div className="empty">No albums linked to this artist yet</div>:
                   <div className="album-grid" style={{marginTop:'.5rem'}}>
                     {artAlbums.map(alb=>{
